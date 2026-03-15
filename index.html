@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campus Cafeteria Simulation</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0b0b1a;--bg2:#13132b;--surface:rgba(255,255,255,.05);--surface2:rgba(255,255,255,.09);
+  --border:rgba(255,255,255,.1);--text:#e2e8f0;--muted:#94a3b8;--dim:#4a5568;
+  --accent:#818cf8;--green:#4ade80;--orange:#fb923c;--red:#f87171;
+  --amber:#fbbf24;--blue:#60a5fa;--purple:#c084fc;--slate:#94a3b8;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── header ── */
+header{
+  display:flex;align-items:center;gap:16px;padding:0 20px;height:58px;
+  background:rgba(13,13,30,.95);border-bottom:1px solid var(--border);
+  flex-shrink:0;backdrop-filter:blur(12px);
+}
+.logo{font-size:15px;font-weight:700;color:#fff;white-space:nowrap;
+  background:linear-gradient(135deg,var(--accent),var(--blue));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.spacer{flex:1}
+.step-badge{font-size:12px;color:var(--muted);background:var(--surface);
+  border:1px solid var(--border);border-radius:8px;padding:4px 12px;
+  display:flex;align-items:center;gap:6px}
+.step-badge span{color:#fff;font-weight:600;font-size:14px}
+
+/* ── buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border:none;
+  border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:.15s;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#6366f1}
+.btn-ghost{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--surface2)}
+.btn-danger{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.btn-danger:hover{background:rgba(239,68,68,.25)}
+
+/* ── fps row ── */
+.fps-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.fps-row input{width:90px;accent-color:var(--accent)}
+.fps-val{color:#fff;font-weight:600;min-width:24px}
+
+/* ── main layout ── */
+.main{display:flex;flex:1;overflow:hidden;gap:0}
+
+/* ── sidebar ── */
+.sidebar{
+  width:240px;flex-shrink:0;padding:14px 12px;overflow-y:auto;
+  background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;gap:14px;
+}
+.sidebar::-webkit-scrollbar{width:4px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--dim);border-radius:4px}
+
+.group-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:.04em}
+.badge-live{background:rgba(74,222,128,.15);color:var(--green);border:1px solid rgba(74,222,128,.3)}
+.badge-reset{background:rgba(251,146,60,.15);color:var(--orange);border:1px solid rgba(251,146,60,.3)}
+
+.slider-item{margin-bottom:10px}
+.slider-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.slider-name{font-size:11px;color:var(--muted)}
+.slider-val{font-size:12px;font-weight:600;color:#fff;min-width:36px;text-align:right}
+input[type=range]{width:100%;height:4px;border-radius:2px;appearance:none;
+  background:var(--surface2);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;
+  border-radius:50%;background:var(--accent);border:2px solid #fff;cursor:pointer;
+  box-shadow:0 0 6px rgba(129,140,248,.5)}
+
+/* ── canvas panel ── */
+.canvas-panel{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:16px;flex-shrink:0;background:var(--bg);gap:12px;
+}
+#grid-canvas{
+  border-radius:10px;border:1px solid var(--border);
+  box-shadow:0 0 40px rgba(129,140,248,.12);display:block;
+}
+
+/* ── right panel ── */
+.right-panel{
+  flex:1;display:flex;flex-direction:column;padding:14px;gap:12px;
+  overflow-y:auto;min-width:0;
+}
+.right-panel::-webkit-scrollbar{width:4px}
+.right-panel::-webkit-scrollbar-thumb{background:var(--dim);border-radius:4px}
+
+/* ── stat cards ── */
+.stats-row{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;flex-shrink:0}
+.stat-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:10px 12px;display:flex;flex-direction:column;gap:3px;
+}
+.stat-label{font-size:10px;color:var(--muted);font-weight:500}
+.stat-value{font-size:22px;font-weight:700;line-height:1}
+.stat-sub{font-size:10px;color:var(--dim)}
+
+/* ── chart ── */
+.chart-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:12px;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;
+}
+.chart-title{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.chart-wrap{flex:1;min-height:120px;position:relative}
+
+/* ── legend ── */
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;flex-shrink:0}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.leg-sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+/* ── toast ── */
+#toast{
+  position:fixed;bottom:24px;right:24px;padding:10px 18px;border-radius:10px;
+  font-size:13px;font-weight:500;pointer-events:none;opacity:0;
+  transition:opacity .25s;z-index:99;backdrop-filter:blur(8px);
+}
+#toast.show{opacity:1}
+.toast-reset{background:rgba(251,146,60,.2);color:var(--orange);border:1px solid rgba(251,146,60,.4)}
+.toast-ok{background:rgba(74,222,128,.2);color:var(--green);border:1px solid rgba(74,222,128,.4)}
+
+/* ── connection dot ── */
+.conn{width:8px;height:8px;border-radius:50%;background:#ef4444;flex-shrink:0;transition:.3s}
+.conn.on{background:var(--green);box-shadow:0 0 6px var(--green)}
+
+/* scrollbar global */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:var(--dim);border-radius:4px}
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div class="logo">🍽 Campus Cafeteria ABM</div>
+  <div class="conn" id="conn"></div>
+
+  <button class="btn btn-primary" id="btn-start" onclick="toggleRun()">▶ Start</button>
+  <button class="btn btn-ghost" id="btn-step" onclick="doStep()">⏭ Step</button>
+  <button class="btn btn-danger" onclick="doReset()">↺ Reset</button>
+
+  <div class="fps-row">
+    <span>Speed:</span>
+    <input type="range" id="fps-slider" min="1" max="20" value="5"
+           oninput="onFps(this.value)">
+    <span class="fps-val" id="fps-val">5</span><span>fps</span>
+  </div>
+
+  <div class="spacer"></div>
+  <div class="step-badge">Step <span id="step-count">0</span></div>
+</header>
+
+<!-- ── Main ── -->
+<div class="main">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+
+    <div>
+      <div class="group-label">⚡ Live Params <span class="badge badge-live">NO RESET</span></div>
+
+      <div class="slider-item">
+        <div class="slider-header">
+          <span class="slider-name">Group Arrival Prob.</span>
+          <span class="slider-val" id="val-group_probability">30%</span>
+        </div>
+        <input type="range" id="sl-group_probability" min="0" max="1" step="0.05" value="0.3"
+               oninput="onLive('group_probability', this.value, v => Math.round(v*100)+'%')">
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-header">
+          <span class="slider-name">Food Service Speed</span>
+          <span class="slider-val" id="val-food_service_speed">1×</span>
+        </div>
+        <input type="range" id="sl-food_service_speed" min="1" max="5" step="1" value="1"
+               oninput="onLive('food_service_speed', this.value, v => v+'×')">
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-header">
+          <span class="slider-name">Cleaning Speed</span>
+          <span class="slider-val" id="val-cleaning_speed">30%</span>
+        </div>
+        <input type="range" id="sl-cleaning_speed" min="0.1" max="1" step="0.05" value="0.3"
+               oninput="onLive('cleaning_speed', this.value, v => Math.round(v*100)+'%')">
+      </div>
+    </div>
+
+    <div>
+      <div class="group-label">🔄 Structural Params <span class="badge badge-reset">AUTO RESET</span></div>
+
+      <div class="slider-item">
+        <div class="slider-header">
+          <span class="slider-name">Students</span>
+          <span class="slider-val" id="val-num_students">30</span>
+        </div>
+        <input type="range" id="sl-num_students" min="10" max="100" step="5" value="30"
+               oninput="onStructural('num_students', this.value, v => v)">
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-header">
+          <span class="slider-name">Tables</span>
+          <span class="slider-val" id="val-num_tables">10</span>
+        </div>
+        <input type="range" id="sl-num_tables" min="5" max="30" step="1" value="10"
+               oninput="onStructural('num_tables', this.value, v => v)">
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-header">
+          <span class="slider-name">Table Capacity</span>
+          <span class="slider-val" id="val-table_capacity">4</span>
+        </div>
+        <input type="range" id="sl-table_capacity" min="2" max="8" step="1" value="4"
+               oninput="onStructural('table_capacity', this.value, v => v)">
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-header">
+          <span class="slider-name">Cleaning Staff</span>
+          <span class="slider-val" id="val-staff_count">1</span>
+        </div>
+        <input type="range" id="sl-staff_count" min="1" max="5" step="1" value="1"
+               oninput="onStructural('staff_count', this.value, v => v)">
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- Canvas -->
+  <div class="canvas-panel">
+    <canvas id="grid-canvas" width="480" height="480"></canvas>
+  </div>
+
+  <!-- Right panel -->
+  <div class="right-panel">
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Food Queue</div>
+        <div class="stat-value" id="s-queue" style="color:var(--blue)">0</div>
+        <div class="stat-sub">students waiting</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Eating Now</div>
+        <div class="stat-value" id="s-eating" style="color:var(--green)">0</div>
+        <div class="stat-sub">students at tables</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Occupied Tables</div>
+        <div class="stat-value" id="s-occupied" style="color:var(--orange)">0</div>
+        <div class="stat-sub">of <span id="s-total-tables">10</span> total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Dirty Tables</div>
+        <div class="stat-value" id="s-dirty" style="color:var(--red)">0</div>
+        <div class="stat-sub">need cleaning</div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">Metrics over Time</div>
+      <div class="chart-wrap">
+        <canvas id="metrics-chart"></canvas>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span style="font-size:11px;color:var(--muted);font-weight:600;width:100%">Legend</span>
+      <!-- Students -->
+      <span class="leg-item"><span class="leg-dot" style="background:#60a5fa"></span>Arriving</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>In Queue</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#c084fc"></span>Searching</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#4ade80"></span>Eating</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#94a3b8;opacity:.5"></span>Leaving</span>
+      <!-- Tables -->
+      <span class="leg-item"><span class="leg-sq" style="background:#713f12"></span>Clean Table</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#ea580c"></span>Occupied</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#dc2626"></span>Dirty</span>
+      <!-- Staff -->
+      <span class="leg-item"><span class="leg-dot" style="background:#22c55e;border:2px solid #fff;width:12px;height:12px"></span>Staff</span>
+    </div>
+
+  </div>
+</div>
+
+<!-- toast -->
+<div id="toast"></div>
+
+<script>
+// ── Canvas config ─────────────────────────────────────────────────
+const GW = 15, GH = 15, CS = 480, CELL = CS / GW;
+
+const STUDENT_COLORS = {
+  arriving:'#60a5fa', waiting_food:'#fbbf24',
+  searching_table:'#c084fc', eating:'#4ade80', leaving:'rgba(148,163,184,.45)'
+};
+const TABLE_COLORS   = { clean:'#713f12', occupied:'#ea580c', dirty:'#dc2626' };
+const STAFF_COLOR    = '#22c55e';
+
+// ── State ─────────────────────────────────────────────────────────
+let ws, connected = false, isRunning = false;
+let liveDebounce = {}, structDebounce = {};
+
+// ── Chart.js ──────────────────────────────────────────────────────
+const chartCtx = document.getElementById('metrics-chart').getContext('2d');
+const chart = new Chart(chartCtx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [
+      { label:'Food Queue',      borderColor:'#60a5fa', backgroundColor:'rgba(96,165,250,.08)',  data:[], fill:true, tension:.35, pointRadius:0, borderWidth:1.5 },
+      { label:'Occupied Tables', borderColor:'#fb923c', backgroundColor:'rgba(251,146,60,.08)',  data:[], fill:true, tension:.35, pointRadius:0, borderWidth:1.5 },
+      { label:'Dirty Tables',    borderColor:'#f87171', backgroundColor:'rgba(248,113,113,.08)', data:[], fill:true, tension:.35, pointRadius:0, borderWidth:1.5 },
+    ]
+  },
+  options: {
+    animation: false, responsive: true, maintainAspectRatio: false,
+    interaction:{ mode:'index', intersect:false },
+    plugins:{ legend:{ labels:{ color:'#94a3b8', font:{ size:11 }, boxWidth:12 } } },
+    scales:{
+      x:{ ticks:{ color:'#4a5568', maxTicksLimit:8, font:{size:10} }, grid:{ color:'rgba(255,255,255,.05)' } },
+      y:{ ticks:{ color:'#4a5568', font:{size:10} }, grid:{ color:'rgba(255,255,255,.05)' }, min:0 }
+    }
+  }
+});
+
+// ── Canvas draw ───────────────────────────────────────────────────
+const canvas = document.getElementById('grid-canvas');
+const ctx = canvas.getContext('2d');
+
+function render(agents) {
+  ctx.clearRect(0, 0, CS, CS);
+
+  // background
+  ctx.fillStyle = '#111129';
+  ctx.fillRect(0, 0, CS, CS);
+
+  // grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,.06)';
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= GW; i++) {
+    const x = i * CELL;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, CS); ctx.stroke();
+  }
+  for (let j = 0; j <= GH; j++) {
+    const y = j * CELL;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CS, y); ctx.stroke();
+  }
+
+  // draw order: tables → students → staff
+  const order = { TableAgent: 0, StudentAgent: 1, StaffAgent: 2 };
+  const sorted = [...agents].sort((a, b) => order[a.t] - order[b.t]);
+
+  for (const ag of sorted) {
+    const cx = ag.x * CELL + CELL / 2;
+    const cy = (GH - 1 - ag.y) * CELL + CELL / 2;
+
+    if (ag.t === 'TableAgent') {
+      const pad = 5;
+      const rx = ag.x * CELL + pad;
+      const ry = (GH - 1 - ag.y) * CELL + pad;
+      const rw = CELL - pad * 2;
+      const color = TABLE_COLORS[ag.s] || '#555';
+      ctx.fillStyle = color + '99';       // semi-transparent fill
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      roundRect(ctx, rx, ry, rw, rw, 4);
+      ctx.fill(); ctx.stroke();
+
+    } else if (ag.t === 'StudentAgent') {
+      ctx.fillStyle = STUDENT_COLORS[ag.s] || '#888';
+      ctx.shadowColor = STUDENT_COLORS[ag.s] || '#888';
+      ctx.shadowBlur = ag.s === 'eating' ? 8 : 3;
+      ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+
+    } else if (ag.t === 'StaffAgent') {
+      ctx.fillStyle = STAFF_COLOR;
+      ctx.shadowColor = STAFF_COLOR;
+      ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,.7)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // small target indicator
+      if (ag.s === 'targeted') {
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// ── Update UI from state ──────────────────────────────────────────
+function applyState(state, msgType) {
+  // header
+  document.getElementById('step-count').textContent = state.step;
+
+  // running flag
+  isRunning = state.running;
+  const btn = document.getElementById('btn-start');
+  btn.textContent = isRunning ? '⏸ Pause' : '▶ Start';
+  btn.className   = isRunning ? 'btn btn-danger' : 'btn btn-primary';
+
+  // canvas
+  render(state.agents);
+
+  // stats
+  const students = state.agents.filter(a => a.t === 'StudentAgent');
+  const tables   = state.agents.filter(a => a.t === 'TableAgent');
+  document.getElementById('s-queue').textContent    = students.filter(a => a.s === 'waiting_food').length;
+  document.getElementById('s-eating').textContent   = students.filter(a => a.s === 'eating').length;
+  document.getElementById('s-occupied').textContent = tables.filter(a => a.s === 'occupied').length;
+  document.getElementById('s-dirty').textContent    = tables.filter(a => a.s === 'dirty').length;
+  document.getElementById('s-total-tables').textContent = tables.length;
+
+  // sync sliders with server params (avoids drift)
+  syncSliders(state.params);
+
+  // chart
+  const m = state.metrics;
+  const n = 80;
+  const fq = m.food_queue.slice(-n);
+  chart.data.labels         = fq.map((_, i) => i);
+  chart.data.datasets[0].data = fq;
+  chart.data.datasets[1].data = m.occupied_tables.slice(-n);
+  chart.data.datasets[2].data = m.dirty_tables.slice(-n);
+  chart.update('none');
+
+  // toast for resets
+  if (msgType === 'reset_done') showToast('🔄 Model Reset', 'reset');
+}
+
+function syncSliders(params) {
+  if (!params) return;
+  const map = {
+    group_probability:  [v => Math.round(v*100)+'%'],
+    food_service_speed: [v => v+'×'],
+    cleaning_speed:     [v => Math.round(v*100)+'%'],
+    num_students:       [v => v],
+    num_tables:         [v => v],
+    table_capacity:     [v => v],
+    staff_count:        [v => v],
+  };
+  for (const [key, [fmt]] of Object.entries(map)) {
+    const sl = document.getElementById('sl-' + key);
+    const vl = document.getElementById('val-' + key);
+    if (sl && params[key] !== undefined) {
+      sl.value = params[key];
+      vl.textContent = fmt(params[key]);
+    }
+  }
+}
+
+// ── Slider handlers ───────────────────────────────────────────────
+function onLive(param, raw, fmt) {
+  const val = parseFloat(raw);
+  document.getElementById('val-' + param).textContent = fmt(val);
+  clearTimeout(liveDebounce[param]);
+  liveDebounce[param] = setTimeout(() => {
+    send({ type: 'update_params', params: { [param]: val } });
+  }, 80);   // very short debounce for live params → feels instant
+}
+
+function onStructural(param, raw, fmt) {
+  const val = parseFloat(raw);
+  document.getElementById('val-' + param).textContent = fmt(val);
+  clearTimeout(structDebounce[param]);
+  structDebounce[param] = setTimeout(() => {
+    send({ type: 'update_params', params: { [param]: val } });
+  }, 350);  // slightly longer to avoid resets mid-drag
+}
+
+function onFps(v) {
+  document.getElementById('fps-val').textContent = v;
+  send({ type: 'set_fps', fps: parseInt(v) });
+}
+
+// ── Controls ──────────────────────────────────────────────────────
+function toggleRun() {
+  send({ type: isRunning ? 'stop' : 'start' });
+}
+function doStep() { send({ type: 'step' }); }
+function doReset() { send({ type: 'reset' }); }
+
+// ── WebSocket ─────────────────────────────────────────────────────
+function send(data) {
+  if (ws && ws.readyState === WebSocket.OPEN)
+    ws.send(JSON.stringify(data));
+}
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+
+  ws.onopen = () => {
+    connected = true;
+    document.getElementById('conn').classList.add('on');
+  };
+
+  ws.onmessage = e => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'state' || data.type === 'reset_done') {
+      applyState(data, data.type);
+    }
+  };
+
+  ws.onclose = () => {
+    connected = false;
+    document.getElementById('conn').classList.remove('on');
+    setTimeout(connect, 2000);
+  };
+
+  ws.onerror = () => ws.close();
+}
+
+// ── Toast ─────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `show toast-${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 2000);
+}
+
+// ── Boot ──────────────────────────────────────────────────────────
+connect();
+</script>
+</body>
+</html>
